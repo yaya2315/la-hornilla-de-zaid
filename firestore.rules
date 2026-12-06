@@ -55,6 +55,76 @@ service cloud.firestore {
       allow update, delete: if esAdmin();
     }
 
+    /* Opiniones por ticket (premio por opinar). El id es el id del PEDIDO, que solo
+       viene en el QR del ticket impreso: sin ticket real no se puede crear, y cada
+       pedido da UNA sola opinión (si ya existe, crearla de nuevo se rechaza).
+       Debe ser de un pedido no cancelado y de hace menos de 7 días.
+       Son privadas: solo el admin las lee y las marca como canjeadas.
+       Se crean JUNTO con codigosOpinion/<código> (mismo lote): así cada código
+       es único (si ya existe, el lote completo se rechaza).
+       Canjear solo se permite dentro de los 30 días (hora del servidor). */
+    match /opiniones/{pedidoId} {
+      allow create: if pedidoId.matches('^[A-Za-z0-9]{20}$')
+        && !exists(/databases/$(database)/documents/codigosOpinion/$(request.resource.data.codigo))
+        && getAfter(/databases/$(database)/documents/codigosOpinion/$(request.resource.data.codigo)).data.pedido == pedidoId
+        && request.resource.data.llave is string
+        && request.resource.data.llave.matches('^[A-Za-z0-9]{24}$')
+        && !exists(/databases/$(database)/documents/confirmaOpinion/$(request.resource.data.llave))
+        && getAfter(/databases/$(database)/documents/confirmaOpinion/$(request.resource.data.llave)).data.pedido == pedidoId
+        && exists(/databases/$(database)/documents/pedidos/$(pedidoId))
+        && get(/databases/$(database)/documents/pedidos/$(pedidoId)).data.estado != 'cancelado'
+        && request.time < get(/databases/$(database)/documents/pedidos/$(pedidoId)).data.creadoEn + duration.value(7, 'd')
+        && request.resource.data.keys().hasOnly(['estrellas', 'comentario', 'nombre', 'codigo', 'llave', 'estado', 'creado'])
+        && request.resource.data.keys().hasAll(['estrellas', 'comentario', 'nombre', 'codigo', 'llave', 'estado', 'creado'])
+        && request.resource.data.estrellas is int
+        && request.resource.data.estrellas >= 1 && request.resource.data.estrellas <= 5
+        && request.resource.data.comentario is string
+        && request.resource.data.comentario.size() >= 60 && request.resource.data.comentario.size() <= 800
+        && request.resource.data.comentario.lower().replace('^[^a-z0-9áéíóúüñ]+|[^a-z0-9áéíóúüñ]+$', '').split('[^a-z0-9áéíóúüñ]+').toSet().size() >= 8
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 40
+        && request.resource.data.codigo is string
+        && request.resource.data.codigo.matches('^OP-[A-HJ-KM-NP-Z2-9]{6}$')
+        && request.resource.data.estado == 'activo'
+        && request.resource.data.creado == request.time;
+      allow read, delete: if esAdmin();
+      allow update: if esAdmin()
+        && (request.resource.data.estado != 'canjeado'
+            || request.time < resource.data.creado + duration.value(30, 'd'));
+    }
+
+    /* Reserva del código (lo hace único). Guarda a qué pedido pertenece.
+       Solo el admin la lee (así nadie puede probar códigos desde fuera). */
+    match /codigosOpinion/{codigo} {
+      allow read: if esAdmin();
+      allow create: if codigo.matches('^OP-[A-HJ-KM-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['pedido', 'creado'])
+        && request.resource.data.keys().hasAll(['pedido', 'creado'])
+        && request.resource.data.pedido is string
+        && request.resource.data.pedido.matches('^[A-Za-z0-9]{20}$')
+        && !exists(/databases/$(database)/documents/opiniones/$(request.resource.data.pedido))
+        && getAfter(/databases/$(database)/documents/opiniones/$(request.resource.data.pedido)).data.codigo == codigo
+        && request.resource.data.creado == request.time;
+      /* Nunca se cambia ni se borra: es la prueba de que el código es único. */
+      allow update, delete: if false;
+    }
+
+    /* Confirmación para el celular del cliente. El id es una llave secreta de
+       24 letras/números que solo conoce ese celular: si existe, su opinión
+       (y su código) sí quedaron guardados. No trae el código ni la opinión. */
+    match /confirmaOpinion/{llave} {
+      allow get: if llave.matches('^[A-Za-z0-9]{24}$') || esAdmin();
+      allow list: if esAdmin();
+      allow create: if llave.matches('^[A-Za-z0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['pedido', 'creado'])
+        && request.resource.data.keys().hasAll(['pedido', 'creado'])
+        && request.resource.data.pedido is string
+        && request.resource.data.pedido.matches('^[A-Za-z0-9]{20}$')
+        && !exists(/databases/$(database)/documents/opiniones/$(request.resource.data.pedido))
+        && getAfter(/databases/$(database)/documents/opiniones/$(request.resource.data.pedido)).data.llave == llave
+        && request.resource.data.creado == request.time;
+      allow update, delete: if false;
+    }
+
     /* Club: la web ya no inscribe a nadie. Solo el admin ve o borra lo que quedó. */
     match /club/{tel} {
       allow read, update, delete: if esAdmin();

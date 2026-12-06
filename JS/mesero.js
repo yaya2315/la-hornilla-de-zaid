@@ -28,6 +28,7 @@ import {
 } from './pedidos.js';
 import { pupusasActivas } from './interruptor-pupusas.js';
 import { hayBluetooth, conectar, conectada, dibujarTicket, imprimirCanvas } from './impresora.js';
+import { URL_OPINAR, PATRON_TICKET } from './premio-opinion.js';
 
 /* Offline: si hay más de una pestaña abierta del sistema, Firestore
    solo puede activar la persistencia en una — el resto sigue
@@ -694,7 +695,11 @@ async function imprimirTicket() {
         }
         btn.textContent = 'Imprimiendo…';
         estadoImpresora('Imprimiendo ticket…');
+        /* El QR del premio por opinar lleva el id del pedido: solo existe
+           cuando el pedido ya se envió a cocina. */
+        const idTicket = PATRON_TICKET.test(String(pedidoIdActual || '')) ? String(pedidoIdActual) : '';
         const { canvas, zonasFoto } = await dibujarTicket({
+            enlaceOpinion: idTicket ? `${URL_OPINAR}?t=${idTicket}` : '',
             numero: pedidoIdActual ? String(pedidoIdActual).slice(-4).toUpperCase() : '',
             tipo: tipoParaTicket(),
             fecha: new Date(),
@@ -704,7 +709,9 @@ async function imprimirTicket() {
         await imprimirCanvas(canvas, zonasFoto, {
             progreso: p => { btn.textContent = `Imprimiendo… ${Math.round(p * 100)}%`; }
         });
-        estadoImpresora('Ticket impreso.');
+        estadoImpresora(idTicket
+            ? 'Ticket impreso.'
+            : 'Ticket impreso sin el QR del premio: para que salga, envía el pedido antes de imprimir.');
     } catch (err) {
         if (err?.name === 'NotFoundError') {
             estadoImpresora('No se eligió la impresora. Toca "Imprimir ticket" otra vez.', true);

@@ -15,8 +15,29 @@
    La impresora pide pausa/continúa por notificaciones (51 78 AE …).
    Solo funciona en Android con Chrome (Web Bluetooth). No usa Firebase.
    ===================================================================== */
+import qrcode from './vendor/qrcode-generator.js';
+import { PREMIO } from './premio-opinion.js';
 
 export const ANCHO = 384;
+
+/* Dibuja un QR negro sobre blanco, centrado en cx, con cuadritos de píxeles
+   enteros (nítido en la térmica). Devuelve el alto usado. */
+function dibujarQR(ctx, texto, cx, y, maximo) {
+    const qr = qrcode(0, 'M');
+    qr.addData(texto);
+    qr.make();
+    const n = qr.getModuleCount();
+    const borde = 2;                       // margen blanco mínimo (en módulos)
+    const px = Math.max(2, Math.floor(maximo / (n + 2 * borde)));
+    const lado = px * (n + 2 * borde);
+    const x0 = Math.round(cx - lado / 2);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x0, y, lado, lado);
+    ctx.fillStyle = '#000';
+    for (let f = 0; f < n; f++) for (let c = 0; c < n; c++) {
+        if (qr.isDark(f, c)) ctx.fillRect(x0 + (c + borde) * px, y + (f + borde) * px, px, px);
+    }
+    return lado;
+}
 const BYTES_LINEA = ANCHO / 8;
 
 /* Servicios tipo "UART" que usan estas impresoras (el primero es el más común) */
@@ -153,22 +174,19 @@ const dinero = n => (Math.round(n * 100) / 100).toFixed(2);
 
 /**
  * pedido = { numero, tipo ('Mesa 3' / 'Para llevar · Ana' / 'Domicilio · Ana'), fecha (Date),
- *            items: [{ nombre, cant, precio }], total? }
+ *            items: [{ nombre, cant, precio }], total?,
+ *            enlaceOpinion? (URL única del pedido: imprime el QR del premio por opinar) }
  * base = ruta a la raíz del sitio (p. ej. '../')
  * Devuelve { canvas, zonasFoto }
  */
 export async function dibujarTicket(pedido, base = '../') {
     await cargarFuentes(base);
-    const [logo, qr, qrGoogle] = await Promise.all([
-        cargarImagen(`${base}Imagenes/IMG-20260215-WA0049.jpg.png`),
-        cargarImagen(`${base}Imagenes/ticket-qr-enlaces.svg`).catch(() => null),
-        cargarImagen(`${base}Imagenes/ticket-qr-google.svg`).catch(() => null),
-    ]);
+    const logo = await cargarImagen(`${base}Imagenes/IMG-20260215-WA0049.jpg.png`);
     const M = 14, F = 'OswaldTicket, Oswald, Arial, sans-serif';
     const cv = document.createElement('canvas');
     /* alto de sobra según lo que trae el pedido (luego se recorta a lo dibujado) */
     const largoItems = (pedido.items || []).reduce((s, it) => s + 40 + String(it.nombre || '').length * 3, 0);
-    cv.width = ANCHO; cv.height = 1000 + largoItems;
+    cv.width = ANCHO; cv.height = 1300 + largoItems;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, ANCHO, cv.height);
     ctx.fillStyle = '#000'; ctx.strokeStyle = '#000';
@@ -243,25 +261,25 @@ export async function dibujarTicket(pedido, base = '../') {
     texto(`$${dinero(total)}`, xI, y, `700 30px ${F}`, 'right');
     y += 10; raya(y, false); y += 8;
 
-    /* Agradecimiento y dos QR lado a lado: menú/redes y opinión en Google */
     texto('¡Gracias por tu visita!', ANCHO / 2, y += 26, `700 22px ${F}`, 'center');
-    y += 10;
-    const q = 104;
-    const bloques = [
-        { img: qr, lineas: ['Menú, pedidos', 'y redes'] },
-        { img: qrGoogle, lineas: ['Déjanos tu opinión', 'en Google'] },
-    ].filter(b => b.img);
-    const anchoCol = (ANCHO - 2 * M) / Math.max(1, bloques.length);
-    let yFin = y;
-    ctx.imageSmoothingEnabled = false;
-    bloques.forEach((b, i) => {
-        const cx = M + anchoCol * i + anchoCol / 2;
-        ctx.drawImage(b.img, Math.round(cx - q / 2), y, q, q);
-        let yl = y + q;
-        b.lineas.forEach((l, k) => texto(recortar(l, anchoCol - 8, `${k ? 600 : 700} 16px ${F}`), cx, yl += 19, `${k ? 600 : 700} 16px ${F}`, 'center'));
-        yFin = Math.max(yFin, yl);
-    });
-    y = yFin + 8;
+
+    /* Premio por opinar: un QR único de ESTE pedido (lleva a la página de
+       opinión) y la explicación de la promo debajo. Sin enlace, no se imprime. */
+    if (pedido.enlaceOpinion) {
+        y += 10; raya(y); y += 8;
+        texto('CUÉNTANOS CÓMO TE FUE', ANCHO / 2, y += 26, `700 24px ${F}`, 'center');
+        texto(`y gana ${PREMIO.texto} gratis`, ANCHO / 2, y += 25, `700 20px ${F}`, 'center');
+        y += 10;
+        y += dibujarQR(ctx, pedido.enlaceOpinion, ANCHO / 2, y, 172);
+        const reglas = [
+            'Escanea, deja tu opinión y guarda tu código.',
+            `Úsalo en tu próxima compra de $${PREMIO.minimo} o más.`,
+            `Código válido ${PREMIO.diasValidez} días · 1 por compra.`,
+            `Tienes ${PREMIO.diasParaOpinar} días para opinar con este ticket.`,
+        ];
+        reglas.forEach((l, k) => texto(recortar(l, ANCHO - 2 * M, `${k ? 600 : 700} 16px ${F}`), ANCHO / 2, y += 20, `${k ? 600 : 700} 16px ${F}`, 'center'));
+        y += 8;
+    }
     texto('Comprobante de pedido · No es factura', ANCHO / 2, y += 18, `600 14px ${F}`, 'center');
     y += 12;
 

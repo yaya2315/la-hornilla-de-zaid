@@ -12,6 +12,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 import { iniciarCanal } from './admin-canal.js';
 import { iniciarTarjeta } from './admin-tarjeta.js';
+import { iniciarPremios } from './admin-premios.js';
 
 const $ = id => document.getElementById(id);
 function esc(s = '') { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -167,7 +168,7 @@ async function guardarGoogle() {
 /* Sub-pestañas: Canal · Reseñas · Tarjeta */
 function iniciarSubnav() {
     const tabs = [...document.querySelectorAll('#cliSubnav .cli-subtab')];
-    const paneles = { canal: 'subCanal', resenas: 'subResenas', tarjeta: 'subTarjeta' };
+    const paneles = { canal: 'subCanal', resenas: 'subResenas', tarjeta: 'subTarjeta', premios: 'subPremios' };
     const activar = (tab, enfocar = false) => {
         tabs.forEach(t => {
             const on = t === tab;
@@ -193,6 +194,7 @@ window.iniciarClientes = function iniciarClientes() {
     iniciarSubnav();
     iniciarCanal();
     iniciarTarjeta();
+    iniciarPremios();
     onSnapshot(collection(db, COLECCION_RESENAS), snap => {
         resenas = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => (b.creado?.toMillis?.() || 0) - (a.creado?.toMillis?.() || 0));

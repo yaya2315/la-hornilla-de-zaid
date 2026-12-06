@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<!-- =====================================================================
+     OPINA — página del QR del ticket (premio por opinar).
+     El QR trae ?t=<id del pedido>. El cliente deja su opinión (privada)
+     y recibe un código único para su próxima compra.
+     HTML suelto (no lo arma web-react). Lógica en ../JS/opina.js
+     Reglas del premio en ../JS/premio-opinion.js
+     ===================================================================== -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cuéntanos cómo te fue — La Hornilla de Zaid</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2f7424">
+  <link rel="icon" type="image/png" sizes="32x32" href="../Imagenes/favicon-32.png">
+  <link rel="apple-touch-icon" href="../Imagenes/apple-touch-icon.png">
+  <link rel="preload" href="../enlaces/fuentes/oswald-700.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face{font-family:Oswald;font-weight:700;font-display:swap;src:url(../enlaces/fuentes/oswald-700.woff2) format("woff2")}
+    @font-face{font-family:Oswald;font-weight:600;font-display:swap;src:url(../enlaces/fuentes/oswald-600.woff2) format("woff2")}
+    @font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(../enlaces/fuentes/poppins-500.woff2) format("woff2")}
+    :root{--verde:#2f7424;--verde-oscuro:#18420f;--noche:#0f2a0b;--crema:#f6ecd2;--lima:#d6e22b;--amarillo:#ffd21f;--rojo:#d9201f;--rojo-texto:#ff8a80}
+    *{box-sizing:border-box;margin:0;padding:0}
+    html{-webkit-text-size-adjust:100%}
+    body{min-height:100vh;min-height:100dvh;font-family:Poppins,system-ui,sans-serif;color:var(--crema);line-height:1.5;
+      background-color:var(--verde);background-image:radial-gradient(rgba(255,255,255,.09) 1.6px,transparent 1.8px);background-size:16px 16px;
+      display:flex;flex-direction:column;align-items:center;padding:20px 16px max(32px,env(safe-area-inset-bottom))}
+    main{width:100%;max-width:460px;display:flex;flex-direction:column;align-items:center}
+    .logo{width:min(240px,64vw);height:auto;margin:4px 0 14px}
+    .tarjeta{width:100%;background:var(--noche);border:2px solid rgba(246,236,210,.16);border-radius:20px;padding:22px 20px;box-shadow:0 14px 30px rgba(0,0,0,.35)}
+    h1{font-family:Oswald,sans-serif;font-weight:700;font-size:clamp(1.7rem,7vw,2.1rem);line-height:1.1;text-transform:uppercase;letter-spacing:.5px;text-align:center}
+    .premio{margin:10px auto 0;text-align:center;font-family:Oswald,sans-serif;font-weight:600;font-size:1.15rem;color:var(--amarillo)}
+    .sub{margin-top:6px;text-align:center;font-size:.9rem;color:rgba(246,236,210,.82)}
+    form{display:grid;gap:18px;margin-top:20px}
+    .etq{display:block;font-family:Oswald,sans-serif;font-weight:600;font-size:.86rem;letter-spacing:1.4px;text-transform:uppercase;color:rgba(246,236,210,.86);margin-bottom:6px}
+    fieldset{border:0}
+    .estrellas{display:flex;gap:4px}
+    .estrellas label{display:grid;place-items:center;width:48px;height:48px;border-radius:10px;font-size:2.1rem;line-height:1;cursor:pointer;color:rgba(246,236,210,.42);transition:transform .15s}
+    .estrellas label.on{color:var(--amarillo)}
+    .estrellas label:has(input:focus-visible){outline:3px solid var(--amarillo);outline-offset:2px}
+    .estrellas input{position:absolute;opacity:0;width:1px;height:1px}
+    textarea,input[type=text]{width:100%;min-height:48px;font:inherit;font-size:1rem;color:var(--crema);background:rgba(246,236,210,.07);border:2px solid rgba(246,236,210,.2);border-radius:12px;padding:12px 14px}
+    textarea{min-height:130px;resize:vertical}
+    textarea:focus,input[type=text]:focus{outline:none;border-color:var(--amarillo)}
+    textarea[aria-invalid=true]{border-color:var(--rojo-texto)}
+    .ayuda{margin-top:6px;font-size:.84rem;color:rgba(246,236,210,.78)}
+    .ayuda.ok{color:var(--lima)}
+    .privado{font-size:.82rem;color:rgba(246,236,210,.75);background:rgba(246,236,210,.06);border-radius:10px;padding:10px 12px}
+    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:14px;font-family:Oswald,sans-serif;font-weight:700;font-size:1.1rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;text-decoration:none}
+    .btn-rojo{background:var(--rojo);color:#fff;box-shadow:0 4px 0 #8f1212}
+    .btn-rojo:disabled{opacity:.6;cursor:wait}
+    .btn-crema{background:var(--crema);color:#141414;box-shadow:0 4px 0 #b9ad8c}
+    .btn:focus-visible{outline:3px solid var(--amarillo);outline-offset:3px}
+    .msg{min-height:1.4em;font-size:.9rem}
+    .msg.error{color:var(--rojo-texto)}
+    .codigo{margin:16px auto 6px;padding:14px 10px;border:3px dashed var(--amarillo);border-radius:16px;text-align:center;font-family:Oswald,sans-serif;font-weight:700;font-size:clamp(2.2rem,12vw,3rem);letter-spacing:4px;color:var(--amarillo);user-select:all}
+    ol.pasos{margin:14px 0 0 20px;display:grid;gap:6px;font-size:.94rem}
+    .condiciones{margin-top:12px;font-size:.8rem;color:rgba(246,236,210,.72)}
+    .google{margin-top:18px;padding-top:18px;border-top:1px dashed rgba(246,236,210,.25);text-align:center}
+    .google h2{font-family:Oswald,sans-serif;font-weight:700;font-size:1.25rem;text-transform:uppercase}
+    .google p{font-size:.88rem;color:rgba(246,236,210,.8);margin:4px 0 12px}
+    .oculto{display:none!important}
+    .pie{margin-top:18px;font-size:.8rem;color:var(--crema);text-align:center}
+    .pie a{color:var(--crema)}
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo" src="../Imagenes/IMG-20260215-WA0049.jpg.png" alt="La Hornilla de Zaid" width="480" height="240">
+
+    <!-- Sin ticket válido -->
+    <section class="tarjeta oculto" id="vistaSinTicket" aria-live="polite">
+      <h1>Escanea el QR de tu ticket</h1>
+      <p class="sub">Esta página se abre con el código QR que viene impreso en tu ticket de La Hornilla. Si lo escaneaste y ves este mensaje, pide ayuda al personal.</p>
+    </section>
+
+    <!-- Formulario -->
+    <section class="tarjeta oculto" id="vistaForm">
+      <h1>Cuéntanos cómo te fue</h1>
+      <p class="premio" id="txtPremio"></p>
+      <p class="sub" id="txtSub"></p>
+      <form id="formOpinion" novalidate>
+        <fieldset>
+          <legend class="etq">Tu calificación</legend>
+          <div class="estrellas" id="estrellas"></div>
+        </fieldset>
+        <div>
+          <label class="etq" for="opinion">Tu opinión</label>
+          <textarea id="opinion" maxlength="800" placeholder="¿Qué pediste? ¿Qué te gustó? ¿Qué podemos mejorar? (sabor, tiempo, atención, precio…)" aria-describedby="ayudaOpinion"></textarea>
+          <p class="ayuda" id="ayudaOpinion" aria-live="polite"></p>
+        </div>
+        <div>
+          <label class="etq" for="nombre">Tu nombre (opcional)</label>
+          <input type="text" id="nombre" maxlength="40" autocomplete="given-name" placeholder="Ej. Ana">
+        </div>
+        <p class="privado">Tu opinión es <b>privada</b>: solo la lee el equipo de La Hornilla para mejorar. Puedes decir lo bueno y lo malo; el premio es el mismo.</p>
+        <p class="msg" id="msgForm" role="alert"></p>
+        <button type="submit" class="btn btn-rojo" id="btnEnviar">Enviar y recibir mi código</button>
+      </form>
+    </section>
+
+    <!-- Código -->
+    <section class="tarjeta oculto" id="vistaCodigo" aria-live="polite">
+      <h1>¡Gracias! Este es tu código</h1>
+      <div class="codigo" id="codigo"></div>
+      <button type="button" class="btn btn-crema" id="btnCopiar">Copiar código</button>
+      <p class="msg" id="msgCopiar" aria-live="polite" style="text-align:center;margin-top:6px"></p>
+      <ol class="pasos" id="pasos"></ol>
+      <p class="condiciones" id="condiciones"></p>
+      <div class="google">
+        <h2>¿Nos ayudas también en Google?</h2>
+        <p>Es opcional y no cambia tu premio. Si quieres, comparte tu experiencia en nuestro perfil de Google.</p>
+        <a class="btn btn-crema" href="https://g.page/r/Ccxz6wzxhzUCEBM/review" target="_blank" rel="noopener">Escribir en Google</a>
+      </div>
+    </section>
+
+    <p class="pie">La Hornilla de Zaid · Sonsonate · <a href="../HTML/privacidad.html">Privacidad</a></p>
+  </main>
+  <script type="module" src="../JS/opina.js"></script>
+</body>
+</html>

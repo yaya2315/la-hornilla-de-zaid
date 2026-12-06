@@ -561,7 +561,30 @@
                 <button type="button" role="tab" class="cli-subtab active" data-sub="canal" aria-selected="true" aria-controls="subCanal" id="tabCanal">Canal de WhatsApp</button>
                 <button type="button" role="tab" class="cli-subtab" data-sub="resenas" aria-selected="false" aria-controls="subResenas" id="tabResenas">Reseñas <span class="count" id="cntPendienteTab"></span></button>
                 <button type="button" role="tab" class="cli-subtab" data-sub="tarjeta" aria-selected="false" aria-controls="subTarjeta" id="tabTarjeta">Tarjeta <span class="tj-pend hidden" id="tjPend" title="Recordatorios por mandar"></span></button>
+                <button type="button" role="tab" class="cli-subtab" data-sub="premios" aria-selected="false" aria-controls="subPremios" id="tabPremios">Premios por opinar</button>
             </nav>
+
+            <!-- ===== PREMIOS POR OPINAR (QR del ticket) ===== -->
+            <div id="subPremios" role="tabpanel" aria-labelledby="tabPremios" class="hidden">
+                <div class="aviso-regla">
+                    <b>Cómo funciona:</b> el ticket impreso trae un QR único del pedido. El cliente deja su opinión (privada) y recibe un código
+                    <b>OP-XXXXXX</b>. Cuando lo use, escríbelo aquí y toca <b>Buscar</b>: si está vigente, dale el premio y toca <b>Canjear</b>.
+                    Cada código sirve <b>una sola vez</b>, en una compra que cumpla el mínimo.
+                </div>
+                <form class="field-row" id="formCanje" style="align-items:flex-end;margin-bottom:8px" novalidate>
+                    <div class="field" style="margin-bottom:0">
+                        <label for="canjeCodigo">Código del cliente</label>
+                        <input type="text" id="canjeCodigo" maxlength="12" placeholder="OP-ABC234" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="btnBuscarCanje" style="flex:none">Buscar</button>
+                </form>
+                <div id="resultadoCanje" aria-live="polite" style="margin:14px 0 26px"></div>
+
+                <h2 class="sub-titulo">Últimas opiniones <span class="contador-chip" id="cntOpiniones">0</span></h2>
+                <p class="loading" id="loadingOpiniones">Cargando opiniones...</p>
+                <div class="promo-list" id="listaOpiniones"></div>
+                <div class="empty hidden" id="vacioOpiniones"><h3>Todavía no hay opiniones</h3><p>Aparecen aquí cuando un cliente escanea el QR de su ticket.</p></div>
+            </div>
 
             <!-- ===== CANAL DE WHATSAPP ===== -->
             <div id="subCanal" role="tabpanel" aria-labelledby="tabCanal">
