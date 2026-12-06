@@ -31,6 +31,8 @@ export const NEGOCIO = {
   correo: 'lahornillaz@gmail.com',
   canal: 'https://whatsapp.com/channel/0029Vb8zxK1AjPXHdtwCnh0q',
   resenasGoogle: 'https://g.page/r/Ccxz6wzxhzUCEBM/review',
+  /** Ficha de La Hornilla en Google Maps (para ver todas las opiniones). */
+  fichaGoogle: 'https://maps.google.com/?cid=159182831215145932',
   zona: 'Sonsonate',
 }
 

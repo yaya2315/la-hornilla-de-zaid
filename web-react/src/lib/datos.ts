@@ -33,7 +33,7 @@ export type Carta = { categorias: string[]; platos: Plato[] }
 export type Promo = { nombre: string; descripcion?: string; precio?: string; activa?: boolean; dias?: number[]; orden?: number; pideCarne?: boolean }
 export type Bebida = { nombre: string; precio: string; grupo?: 'fria' | 'caliente'; activo?: boolean; orden?: number }
 export type Extra = { nombre: string; precio: string; activo?: boolean; orden?: number }
-export type Resena = { id: string; nombre: string; estrellas: number; comentario: string; respuesta?: string; creado?: Timestamp }
+export type Resena = { id: string; nombre: string; estrellas: number; comentario: string; respuesta?: string; creado?: Timestamp; origen?: string }
 
 const ordenar = <T extends { orden?: number }>(l: T[]) => l.sort((a, b) => (a.orden ?? Infinity) - (b.orden ?? Infinity))
 

@@ -159,9 +159,10 @@ const dinero = n => (Math.round(n * 100) / 100).toFixed(2);
  */
 export async function dibujarTicket(pedido, base = '../') {
     await cargarFuentes(base);
-    const [logo, qr] = await Promise.all([
+    const [logo, qr, qrGoogle] = await Promise.all([
         cargarImagen(`${base}Imagenes/IMG-20260215-WA0049.jpg.png`),
         cargarImagen(`${base}Imagenes/ticket-qr-enlaces.svg`).catch(() => null),
+        cargarImagen(`${base}Imagenes/ticket-qr-google.svg`).catch(() => null),
     ]);
     const M = 14, F = 'OswaldTicket, Oswald, Arial, sans-serif';
     const cv = document.createElement('canvas');
@@ -242,18 +243,25 @@ export async function dibujarTicket(pedido, base = '../') {
     texto(`$${dinero(total)}`, xI, y, `700 30px ${F}`, 'right');
     y += 10; raya(y, false); y += 8;
 
-    /* QR a la izquierda y el agradecimiento a la derecha, en el mismo espacio */
-    const q = 104, xTexto = M + q + 14, anchoTexto = ANCHO - xTexto - M;
-    const yBloque = y;
-    if (qr) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(qr, M, y, q, q);
-    }
-    let yt = y;
-    texto('¡Gracias por', xTexto, yt += 24, `700 22px ${F}`);
-    texto('tu visita!', xTexto, yt += 25, `700 22px ${F}`);
-    for (const l of ['Escanea el código para', 'ver el menú, pedir', 'y seguirnos en redes.']) texto(recortar(l, anchoTexto, `600 16px ${F}`), xTexto, yt += 19, `600 16px ${F}`);
-    y = Math.max(yBloque + (qr ? q : 0), yt) + 8;
+    /* Agradecimiento y dos QR lado a lado: menú/redes y opinión en Google */
+    texto('¡Gracias por tu visita!', ANCHO / 2, y += 26, `700 22px ${F}`, 'center');
+    y += 10;
+    const q = 104;
+    const bloques = [
+        { img: qr, lineas: ['Menú, pedidos', 'y redes'] },
+        { img: qrGoogle, lineas: ['Déjanos tu opinión', 'en Google'] },
+    ].filter(b => b.img);
+    const anchoCol = (ANCHO - 2 * M) / Math.max(1, bloques.length);
+    let yFin = y;
+    ctx.imageSmoothingEnabled = false;
+    bloques.forEach((b, i) => {
+        const cx = M + anchoCol * i + anchoCol / 2;
+        ctx.drawImage(b.img, Math.round(cx - q / 2), y, q, q);
+        let yl = y + q;
+        b.lineas.forEach((l, k) => texto(recortar(l, anchoCol - 8, `${k ? 600 : 700} 16px ${F}`), cx, yl += 19, `${k ? 600 : 700} 16px ${F}`, 'center'));
+        yFin = Math.max(yFin, yl);
+    });
+    y = yFin + 8;
     texto('Comprobante de pedido · No es factura', ANCHO / 2, y += 18, `600 14px ${F}`, 'center');
     y += 12;
 

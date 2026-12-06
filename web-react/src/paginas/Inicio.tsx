@@ -187,7 +187,12 @@ function Opiniones() {
                 <span className="text-xs whitespace-nowrap text-texto-suave">{fecha(r)}</span>
               </div>
               <Estrellas n={r.estrellas} />
-              <p className="text-[0.95rem] leading-relaxed [overflow-wrap:anywhere]">{r.comentario}</p>
+              {r.comentario && <p className="text-[0.95rem] leading-relaxed [overflow-wrap:anywhere]">{r.comentario}</p>}
+              {r.origen === 'google' && (
+                <a href={NEGOCIO.fichaGoogle} target="_blank" rel="noopener" className="inline-flex min-h-6 items-center gap-1 self-start text-xs text-texto-suave underline-offset-2 hover:text-crema hover:underline">
+                  Publicada en Google <ExternalLink aria-hidden="true" className="size-3" />
+                </a>
+              )}
               {r.respuesta && (
                 <div className="rounded-xl bg-crema/6 px-4 py-2.5 text-sm">
                   <b className="mb-0.5 block font-ui text-xs tracking-[0.12em] text-lima uppercase">Respuesta de La Hornilla</b>

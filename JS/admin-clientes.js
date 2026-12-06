@@ -8,7 +8,7 @@
 
 import { db, COLECCION_RESENAS } from './firebase-config.js';
 import {
-    collection, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp
+    collection, onSnapshot, doc, addDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp
 } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 import { iniciarCanal } from './admin-canal.js';
 import { iniciarTarjeta } from './admin-tarjeta.js';
@@ -49,9 +49,9 @@ function renderResenas() {
     $('listaResenas').innerHTML = items.map(r => { const id = esc(r.id); return `
         <article class="resena-adm">
             <div>
-                <h3>${esc(r.nombre)} <span class="fecha">${fecha(r.creado)}</span></h3>
+                <h3>${esc(r.nombre)} <span class="fecha">${fecha(r.creado)}${r.origen === 'google' ? ' · de Google' : ''}</span></h3>
                 <div class="stars" role="img" aria-label="${Number(r.estrellas) || 0} de 5 estrellas">${estrellas(r.estrellas)}</div>
-                <p>${esc(r.comentario)}</p>
+                ${r.comentario ? `<p>${esc(r.comentario)}</p>` : ''}
                 ${r.respuesta ? `<div class="resp"><b>Tu respuesta:</b> ${esc(r.respuesta)}</div>` : ''}
             </div>
             <div class="acciones-col">
@@ -92,6 +92,76 @@ async function accionResena(accion, id) {
 }
 
 function cerrarModalResp() { $('modalRespBg').classList.remove('open'); respondiendo = null; }
+
+/* ===================== OPINIONES COPIADAS DE GOOGLE =====================
+   Las reglas de Firestore solo dejan CREAR reseñas con el formato del
+   formulario público (pendiente, texto de 10+ letras, fecha de hoy). Por eso
+   se crea así y, en seguida, el admin (que sí puede editar) la completa:
+   texto real (puede ir vacío), origen 'google', fecha de Google y publicada.
+   Si el segundo paso falla, se borra la de paso para no dejar basura. */
+const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let guardandoGoogle = false;
+
+function abrirModalGoogle() {
+    $('gNombre').value = ''; $('gEstrellas').value = '5'; $('gTexto').value = '';
+    $('gFecha').value = hoyISO(); $('gFecha').max = hoyISO();
+    $('gReal').checked = false; $('modalGoogleMsg').textContent = '';
+    $('modalGoogleBg').classList.add('open');
+    $('gNombre').focus();
+}
+function cerrarModalGoogle() {
+    const bg = $('modalGoogleBg');
+    if (guardandoGoogle || !bg.classList.contains('open')) return;
+    bg.classList.remove('open');
+    $('btnResenaGoogle').focus(); // el foco vuelve al botón que lo abrió
+}
+
+async function guardarGoogle() {
+    if (guardandoGoogle) return;
+    const nombre = $('gNombre').value.trim();
+    const estrellas = Number($('gEstrellas').value);
+    const comentario = $('gTexto').value.trim();
+    const [a, m, d] = ($('gFecha').value || hoyISO()).split('-').map(Number);
+    const cuando = new Date(a, (m || 1) - 1, d || 1, 12);
+    const fechaReal = cuando.getFullYear() === a && cuando.getMonth() === m - 1 && cuando.getDate() === d;
+    const msg = $('modalGoogleMsg');
+    let error = '';
+    if (nombre.length < 2 || nombre.length > 40) error = 'Escribe el nombre como aparece en Google (2 a 40 letras).';
+    else if (!Number.isInteger(estrellas) || estrellas < 1 || estrellas > 5) error = 'Elige las estrellas.';
+    else if (comentario.length > 500) error = 'El texto puede tener hasta 500 letras.';
+    else if (!fechaReal || cuando.getTime() > Date.now() + 864e5) error = 'Revisa la fecha.';
+    else if (!$('gReal').checked) error = 'Confirma que la opinión es real y copiada tal cual.';
+    if (error) { msg.textContent = error; return; }
+
+    guardandoGoogle = true;
+    $('btnGuardarGoogle').disabled = true;
+    msg.textContent = '';
+    let ref = null;
+    try {
+        ref = await addDoc(collection(db, COLECCION_RESENAS), {
+            nombre, estrellas,
+            comentario: comentario.length >= 10 ? comentario : 'Opinión copiada de Google',
+            estado: 'pendiente', aceptoPublicar: true, creado: serverTimestamp(),
+        });
+        await updateDoc(ref, {
+            comentario, origen: 'google', estado: 'aprobada',
+            creado: Timestamp.fromDate(cuando), revisado: serverTimestamp(),
+        });
+        guardandoGoogle = false;
+        cerrarModalGoogle();
+        toast('Opinión de Google publicada');
+    } catch (err) {
+        console.error(err);
+        let quedoPendiente = false;
+        if (ref) { try { await deleteDoc(ref); } catch (e) { console.error(e); quedoPendiente = true; } }
+        msg.textContent = quedoPendiente
+            ? 'No se pudo terminar. Quedó una copia en "Pendientes": bórrala ahí e intenta de nuevo.'
+            : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.';
+    } finally {
+        guardandoGoogle = false;
+        $('btnGuardarGoogle').disabled = false;
+    }
+}
 
 /* ============================ ARRANQUE ============================ */
 /* Sub-pestañas: Canal · Reseñas · Tarjeta */
@@ -162,5 +232,18 @@ window.iniciarClientes = function iniciarClientes() {
             $('btnGuardarResp').disabled = false;
         }
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModalResp(); });
+    $('btnResenaGoogle').addEventListener('click', abrirModalGoogle);
+    $('btnCancelarGoogle').addEventListener('click', cerrarModalGoogle);
+    $('btnGuardarGoogle').addEventListener('click', guardarGoogle);
+    $('modalGoogleBg').addEventListener('click', e => { if (e.target === $('modalGoogleBg')) cerrarModalGoogle(); });
+    /* Tab no se sale del diálogo mientras está abierto */
+    $('modalGoogleBg').addEventListener('keydown', e => {
+        if (e.key !== 'Tab') return;
+        const f = [...$('modalGoogleBg').querySelectorAll('input, select, textarea, button')].filter(x => !x.disabled);
+        if (!f.length) return;
+        const primero = f[0], ultimo = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { cerrarModalResp(); cerrarModalGoogle(); } });
 };

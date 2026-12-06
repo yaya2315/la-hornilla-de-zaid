@@ -591,6 +591,10 @@
                 Solo rechaza spam, insultos, publicidad o datos personales de otras personas. Nunca publiques reseñas inventadas:
                 la Ley de Protección al Consumidor sanciona la publicidad engañosa.
             </div>
+            <div style="margin:0 0 16px">
+                <button type="button" class="btn btn-primary" id="btnResenaGoogle">+ Agregar opinión de Google</button>
+                <p style="color:var(--muted);font-size:.8rem;margin-top:6px">Copia aquí, tal cual, las opiniones que te dejen en tu perfil de Google. Se publican en la página con la etiqueta "Publicada en Google".</p>
+            </div>
 
             <nav class="cat-tabs" id="filtroResenas" aria-label="Filtrar reseñas">
                 <button class="cat-tab active" data-estado="pendiente">Pendientes <span class="count" id="cntPendiente">0</span></button>
@@ -1996,6 +2000,47 @@
             <div class="modal-foot">
                 <button class="btn btn-ghost" id="btnCancelarResp">Cancelar</button>
                 <button class="btn btn-primary" id="btnGuardarResp">Guardar respuesta</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== MODAL: AGREGAR OPINIÓN DE GOOGLE ========== -->
+    <div class="modal-bg" id="modalGoogleBg">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalGoogleTitulo">
+            <h2 id="modalGoogleTitulo">Agregar opinión de Google</h2>
+            <p style="color:var(--muted);font-size:.86rem;margin:-10px 0 16px">Copia el nombre, las estrellas y el texto tal como aparecen en tu perfil de Google. No cambies ni inventes nada.</p>
+            <div class="field">
+                <label for="gNombre">Nombre en Google</label>
+                <input type="text" id="gNombre" maxlength="40" placeholder="Ana Martínez" autocomplete="off">
+            </div>
+            <div class="field-row">
+                <div class="field">
+                    <label for="gEstrellas">Estrellas</label>
+                    <select id="gEstrellas">
+                        <option value="5">★★★★★ (5)</option>
+                        <option value="4">★★★★ (4)</option>
+                        <option value="3">★★★ (3)</option>
+                        <option value="2">★★ (2)</option>
+                        <option value="1">★ (1)</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="gFecha">Fecha de la opinión</label>
+                    <input type="date" id="gFecha">
+                </div>
+            </div>
+            <div class="field">
+                <label for="gTexto">Texto (si solo dejó estrellas, déjalo vacío)</label>
+                <textarea id="gTexto" maxlength="500" rows="4" placeholder="Copia aquí lo que escribió la persona"></textarea>
+            </div>
+            <label style="display:flex;gap:10px;align-items:flex-start;font-size:.86rem;color:var(--text);margin-bottom:12px">
+                <input type="checkbox" id="gReal" style="margin-top:3px">
+                <span>Confirmo que esta opinión es real y la copié tal cual de mi perfil de Google.</span>
+            </label>
+            <p class="form-msg error" id="modalGoogleMsg" role="alert"></p>
+            <div class="modal-foot">
+                <button class="btn btn-ghost" id="btnCancelarGoogle">Cancelar</button>
+                <button class="btn btn-primary" id="btnGuardarGoogle">Publicar opinión</button>
             </div>
         </div>
     </div>
