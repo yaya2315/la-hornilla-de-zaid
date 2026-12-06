@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <!-- =====================================================================
      OPINA — página del QR del ticket (premio por opinar).
-     El QR trae ?t=<id del pedido>. El cliente deja su opinión (privada)
-     y recibe un código único para su próxima compra.
-     HTML suelto (no lo arma web-react). Lógica en ../JS/opina.js
-     Reglas del premio en ../JS/premio-opinion.js
+     El QR trae ?t=<id del ticket impreso>. El cliente deja su opinión
+     (privada) y recibe un código único para su próxima compra.
+     HTML suelto (no lo arma web-react), con el MISMO estilo de ticket de
+     papel dentado que "Tu pedido" en la página de Pedir (Hecho.tsx →
+     Ticket). Lógica en ../JS/opina.js · Reglas en ../JS/premio-opinion.js
      ===================================================================== -->
 <html lang="es">
 <head>
@@ -12,57 +13,95 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cuéntanos cómo te fue — La Hornilla de Zaid</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#2f7424">
+  <meta name="theme-color" content="#0b2408">
   <link rel="icon" type="image/png" sizes="32x32" href="../Imagenes/favicon-32.png">
   <link rel="apple-touch-icon" href="../Imagenes/apple-touch-icon.png">
+  <link rel="preload" href="../enlaces/fuentes/smokum-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="../enlaces/fuentes/oswald-700.woff2" as="font" type="font/woff2" crossorigin>
   <style>
+    @font-face{font-family:Smokum;font-weight:400;font-display:swap;src:url(../enlaces/fuentes/smokum-400.woff2) format("woff2")}
+    @font-face{font-family:Rye;font-weight:400;font-display:swap;src:url(../enlaces/fuentes/rye-400.woff2) format("woff2")}
     @font-face{font-family:Oswald;font-weight:700;font-display:swap;src:url(../enlaces/fuentes/oswald-700.woff2) format("woff2")}
     @font-face{font-family:Oswald;font-weight:600;font-display:swap;src:url(../enlaces/fuentes/oswald-600.woff2) format("woff2")}
     @font-face{font-family:Poppins;font-weight:500;font-display:swap;src:url(../enlaces/fuentes/poppins-500.woff2) format("woff2")}
-    :root{--verde:#2f7424;--verde-oscuro:#18420f;--noche:#0f2a0b;--crema:#f6ecd2;--lima:#d6e22b;--amarillo:#ffd21f;--rojo:#d9201f;--rojo-texto:#ff8a80}
+    :root{
+      --noche-950:#041103;--noche-800:#0b2408;--crema:#f6ecd2;--papel:#fffdf5;--tinta:#141414;
+      --rojo:#d9201f;--rojo-sombra:#8f1210;--amarillo:#ffd21f;--verde:#2f7424;--texto-suave:#b9c4a0;
+      --titulo:"Smokum","Rye",Georgia,serif;--precio:"Rye",Georgia,serif;--ui:"Oswald","Arial Narrow",Arial,sans-serif;
+      --ruido:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 .9  0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E");
+    }
     *{box-sizing:border-box;margin:0;padding:0}
     html{-webkit-text-size-adjust:100%}
     body{min-height:100vh;min-height:100dvh;font-family:Poppins,system-ui,sans-serif;color:var(--crema);line-height:1.5;
-      background-color:var(--verde);background-image:radial-gradient(rgba(255,255,255,.09) 1.6px,transparent 1.8px);background-size:16px 16px;
+      background-color:var(--noche-800);
+      background-image:var(--ruido),radial-gradient(circle,rgb(214 231 166 / .05) 1px,transparent 1.6px);
+      background-size:160px 160px,18px 18px;
       display:flex;flex-direction:column;align-items:center;padding:20px 16px max(32px,env(safe-area-inset-bottom))}
     main{width:100%;max-width:460px;display:flex;flex-direction:column;align-items:center}
-    .logo{width:min(240px,64vw);height:auto;margin:4px 0 14px}
-    .tarjeta{width:100%;background:var(--noche);border:2px solid rgba(246,236,210,.16);border-radius:20px;padding:22px 20px;box-shadow:0 14px 30px rgba(0,0,0,.35)}
-    h1{font-family:Oswald,sans-serif;font-weight:700;font-size:clamp(1.7rem,7vw,2.1rem);line-height:1.1;text-transform:uppercase;letter-spacing:.5px;text-align:center}
-    .premio{margin:10px auto 0;text-align:center;font-family:Oswald,sans-serif;font-weight:600;font-size:1.15rem;color:var(--amarillo)}
-    .sub{margin-top:6px;text-align:center;font-size:.9rem;color:rgba(246,236,210,.82)}
-    form{display:grid;gap:18px;margin-top:20px}
-    .etq{display:block;font-family:Oswald,sans-serif;font-weight:600;font-size:.86rem;letter-spacing:1.4px;text-transform:uppercase;color:rgba(246,236,210,.86);margin-bottom:6px}
+    .logo{width:min(220px,60vw);height:auto;margin:4px 0 18px}
+
+    /* ===== Ticket de papel con orilla dentada (igual que "Tu pedido") ===== */
+    .ticket-sombra{width:100%;filter:drop-shadow(6px 8px 0 var(--noche-950))}
+    .ticket{background:var(--papel);color:var(--tinta);padding:30px 22px 34px;
+      -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 51% repeat-x,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/16px 51% repeat-x;
+      mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 51% repeat-x,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/16px 51% repeat-x}
+    .cab{border-bottom:2px dashed var(--tinta);padding-bottom:12px;text-align:center}
+    h1{font-family:var(--titulo);font-weight:400;font-size:clamp(1.9rem,8.4vw,2.3rem);line-height:1}
+    .cab-sub{margin-top:6px;font-family:var(--ui);font-weight:600;font-size:.72rem;letter-spacing:.2em;text-transform:uppercase}
+    .premio{margin-top:16px;text-align:center;font-family:var(--precio);font-size:1.25rem;line-height:1.25;color:var(--rojo)}
+    .sub{margin-top:6px;text-align:center;font-size:.9rem;color:rgb(20 20 20 / .75)}
+    .linea{border-top:2px dashed var(--tinta);margin:18px 0 0}
+
+    form{display:grid;gap:18px;margin-top:18px}
+    .etq{display:block;font-family:var(--ui);font-weight:700;font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px}
     fieldset{border:0}
-    .estrellas{display:flex;gap:4px}
-    .estrellas label{display:grid;place-items:center;width:48px;height:48px;border-radius:10px;font-size:2.1rem;line-height:1;cursor:pointer;color:rgba(246,236,210,.42);transition:transform .15s}
-    .estrellas label.on{color:var(--amarillo)}
-    .estrellas label:has(input:focus-visible){outline:3px solid var(--amarillo);outline-offset:2px}
+    .estrellas{display:flex;gap:2px}
+    .estrellas label{display:grid;place-items:center;width:48px;height:48px;border-radius:10px;font-size:2.15rem;line-height:1;cursor:pointer;
+      color:transparent;-webkit-text-stroke:1.6px rgb(20 20 20 / .45);transition:transform .15s}
+    .estrellas label.on{color:var(--amarillo);-webkit-text-stroke:1.6px var(--tinta)}
+    .estrellas label:active{transform:scale(.92)}
+    .estrellas label:has(input:focus-visible){outline:3px solid var(--rojo);outline-offset:1px}
     .estrellas input{position:absolute;opacity:0;width:1px;height:1px}
-    textarea,input[type=text]{width:100%;min-height:48px;font:inherit;font-size:1rem;color:var(--crema);background:rgba(246,236,210,.07);border:2px solid rgba(246,236,210,.2);border-radius:12px;padding:12px 14px}
+    textarea,input[type=text]{width:100%;min-height:48px;font:inherit;font-size:1rem;color:var(--tinta);background:#fff;
+      border:2px solid rgb(20 20 20 / .28);border-radius:8px;padding:12px 14px}
     textarea{min-height:130px;resize:vertical}
-    textarea:focus,input[type=text]:focus{outline:none;border-color:var(--amarillo)}
-    textarea[aria-invalid=true]{border-color:var(--rojo-texto)}
-    .ayuda{margin-top:6px;font-size:.84rem;color:rgba(246,236,210,.78)}
-    .ayuda.ok{color:var(--lima)}
-    .privado{font-size:.82rem;color:rgba(246,236,210,.75);background:rgba(246,236,210,.06);border-radius:10px;padding:10px 12px}
-    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:14px;font-family:Oswald,sans-serif;font-weight:700;font-size:1.1rem;letter-spacing:1px;text-transform:uppercase;cursor:pointer;text-decoration:none}
-    .btn-rojo{background:var(--rojo);color:#fff;box-shadow:0 4px 0 #8f1212}
-    .btn-rojo:disabled{opacity:.6;cursor:wait}
-    .btn-crema{background:var(--crema);color:#141414;box-shadow:0 4px 0 #b9ad8c}
-    .btn:focus-visible{outline:3px solid var(--amarillo);outline-offset:3px}
-    .msg{min-height:1.4em;font-size:.9rem}
-    .msg.error{color:var(--rojo-texto)}
-    .codigo{margin:16px auto 6px;padding:14px 10px;border:3px dashed var(--amarillo);border-radius:16px;text-align:center;font-family:Oswald,sans-serif;font-weight:700;font-size:clamp(2.2rem,12vw,3rem);letter-spacing:4px;color:var(--amarillo);user-select:all}
-    ol.pasos{margin:14px 0 0 20px;display:grid;gap:6px;font-size:.94rem}
-    .condiciones{margin-top:12px;font-size:.8rem;color:rgba(246,236,210,.72)}
-    .google{margin-top:18px;padding-top:18px;border-top:1px dashed rgba(246,236,210,.25);text-align:center}
-    .google h2{font-family:Oswald,sans-serif;font-weight:700;font-size:1.25rem;text-transform:uppercase}
-    .google p{font-size:.88rem;color:rgba(246,236,210,.8);margin:4px 0 12px}
+    textarea::placeholder,input::placeholder{color:rgb(20 20 20 / .62)}
+    textarea:focus,input[type=text]:focus{outline:none;border-color:var(--tinta);box-shadow:3px 3px 0 var(--tinta)}
+    textarea[aria-invalid=true]{border-color:var(--rojo)}
+    .ayuda{margin-top:6px;font-size:.84rem;color:rgb(20 20 20 / .72)}
+    .ayuda.ok{color:var(--verde);font-weight:600}
+    .privado{font-size:.82rem;color:rgb(20 20 20 / .78);border:2px dashed rgb(20 20 20 / .3);border-radius:8px;padding:10px 12px}
+
+    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border:0;border-radius:12px;
+      font-family:var(--ui);font-weight:700;font-size:.98rem;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;text-decoration:none;
+      transition:transform .15s,box-shadow .15s}
+    .btn-rojo{background:var(--rojo);color:#fff;box-shadow:0 5px 0 var(--rojo-sombra)}
+    .btn-rojo:active{transform:translateY(3px);box-shadow:0 2px 0 var(--rojo-sombra)}
+    .btn-rojo:disabled{opacity:.55;cursor:wait}
+    .btn-tinta{background:var(--tinta);color:var(--papel);box-shadow:0 5px 0 rgb(20 20 20 / .35)}
+    .btn-tinta:active{transform:translateY(3px);box-shadow:0 2px 0 rgb(20 20 20 / .35)}
+    .btn:focus-visible{outline:3px solid var(--rojo);outline-offset:3px}
+    .msg{min-height:1.4em;font-size:.9rem;font-weight:600;color:var(--rojo)}
+    .msg-ok{color:var(--verde)}
+
+    /* Código del premio */
+    .codigo-cab{margin-top:16px;text-align:center;font-family:var(--ui);font-weight:700;font-size:.8rem;letter-spacing:.2em;text-transform:uppercase}
+    .codigo{margin:8px auto 12px;padding:14px 8px;border:3px dashed var(--tinta);border-radius:10px;text-align:center;
+      font-family:var(--precio);font-size:clamp(2rem,10.5vw,2.6rem);letter-spacing:3px;color:var(--rojo);user-select:all;background:#fff}
+    ol.pasos{list-style:none;counter-reset:paso;margin-top:16px;display:grid;gap:8px;font-size:.94rem}
+    ol.pasos li{counter-increment:paso;display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start;
+      padding-bottom:8px;border-bottom:1px dashed rgb(20 20 20 / .3)}
+    ol.pasos li::before{content:counter(paso);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;
+      background:var(--rojo);color:#fff;font-family:var(--ui);font-weight:700;font-size:.85rem}
+    .condiciones{margin-top:12px;font-size:.8rem;color:rgb(20 20 20 / .72)}
+    .google{margin-top:20px;padding-top:18px;border-top:2px dashed var(--tinta);text-align:center}
+    .google h2{font-family:var(--ui);font-weight:700;font-size:1.1rem;letter-spacing:.08em;text-transform:uppercase}
+    .google p{font-size:.88rem;color:rgb(20 20 20 / .75);margin:4px 0 14px}
+
     .oculto{display:none!important}
-    .pie{margin-top:18px;font-size:.8rem;color:var(--crema);text-align:center}
+    .pie{margin-top:22px;font-size:.8rem;color:var(--crema);text-align:center}
     .pie a{color:var(--crema)}
+    @media (prefers-reduced-motion:reduce){.btn,.estrellas label{transition:none}}
   </style>
 </head>
 <body>
@@ -70,48 +109,65 @@
     <img class="logo" src="../Imagenes/IMG-20260215-WA0049.jpg.png" alt="La Hornilla de Zaid" width="480" height="240">
 
     <!-- Sin ticket válido -->
-    <section class="tarjeta oculto" id="vistaSinTicket" aria-live="polite">
-      <h1>Escanea el QR de tu ticket</h1>
-      <p class="sub">Esta página se abre con el código QR que viene impreso en tu ticket de La Hornilla. Si lo escaneaste y ves este mensaje, pide ayuda al personal.</p>
+    <section class="ticket-sombra oculto" id="vistaSinTicket" aria-live="polite">
+      <div class="ticket">
+        <div class="cab">
+          <h1>Escanea tu ticket</h1>
+          <p class="cab-sub">La Hornilla de Zaid · Premio por opinar</p>
+        </div>
+        <p class="sub" style="margin-top:14px">Esta página se abre con el código QR que viene impreso en tu ticket. Si lo escaneaste y ves este mensaje, escríbenos y te ayudamos.</p>
+      </div>
     </section>
 
     <!-- Formulario -->
-    <section class="tarjeta oculto" id="vistaForm">
-      <h1>Cuéntanos cómo te fue</h1>
-      <p class="premio" id="txtPremio"></p>
-      <p class="sub" id="txtSub"></p>
-      <form id="formOpinion" novalidate>
-        <fieldset>
-          <legend class="etq">Tu calificación</legend>
-          <div class="estrellas" id="estrellas"></div>
-        </fieldset>
-        <div>
-          <label class="etq" for="opinion">Tu opinión</label>
-          <textarea id="opinion" maxlength="800" placeholder="¿Qué pediste? ¿Qué te gustó? ¿Qué podemos mejorar? (sabor, tiempo, atención, precio…)" aria-describedby="ayudaOpinion"></textarea>
-          <p class="ayuda" id="ayudaOpinion" aria-live="polite"></p>
+    <section class="ticket-sombra oculto" id="vistaForm">
+      <div class="ticket">
+        <div class="cab">
+          <h1>Cuéntanos cómo te fue</h1>
+          <p class="cab-sub">La Hornilla de Zaid · Premio por opinar</p>
         </div>
-        <div>
-          <label class="etq" for="nombre">Tu nombre (opcional)</label>
-          <input type="text" id="nombre" maxlength="40" autocomplete="given-name" placeholder="Ej. Ana">
-        </div>
-        <p class="privado">Tu opinión es <b>privada</b>: solo la lee el equipo de La Hornilla para mejorar. Puedes decir lo bueno y lo malo; el premio es el mismo.</p>
-        <p class="msg" id="msgForm" role="alert"></p>
-        <button type="submit" class="btn btn-rojo" id="btnEnviar">Enviar y recibir mi código</button>
-      </form>
+        <p class="premio" id="txtPremio"></p>
+        <p class="sub" id="txtSub"></p>
+        <hr class="linea">
+        <form id="formOpinion" novalidate>
+          <fieldset>
+            <legend class="etq">Tu calificación</legend>
+            <div class="estrellas" id="estrellas"></div>
+          </fieldset>
+          <div>
+            <label class="etq" for="opinion">Tu opinión</label>
+            <textarea id="opinion" maxlength="800" placeholder="¿Qué pediste? ¿Qué te gustó? ¿Qué podemos mejorar? (sabor, tiempo, atención, precio…)" aria-describedby="ayudaOpinion"></textarea>
+            <p class="ayuda" id="ayudaOpinion" aria-live="polite"></p>
+          </div>
+          <div>
+            <label class="etq" for="nombre">Tu nombre (opcional)</label>
+            <input type="text" id="nombre" maxlength="40" autocomplete="given-name" placeholder="Ej. Ana">
+          </div>
+          <p class="privado">Tu opinión es <b>privada</b>: solo la lee el equipo de La Hornilla para mejorar. Puedes decir lo bueno y lo malo; el premio es el mismo.</p>
+          <p class="msg" id="msgForm" role="alert"></p>
+          <button type="submit" class="btn btn-rojo" id="btnEnviar">Enviar y recibir mi código</button>
+        </form>
+      </div>
     </section>
 
     <!-- Código -->
-    <section class="tarjeta oculto" id="vistaCodigo" aria-live="polite">
-      <h1>¡Gracias! Este es tu código</h1>
-      <div class="codigo" id="codigo"></div>
-      <button type="button" class="btn btn-crema" id="btnCopiar">Copiar código</button>
-      <p class="msg" id="msgCopiar" aria-live="polite" style="text-align:center;margin-top:6px"></p>
-      <ol class="pasos" id="pasos"></ol>
-      <p class="condiciones" id="condiciones"></p>
-      <div class="google">
-        <h2>¿Nos ayudas también en Google?</h2>
-        <p>Es opcional y no cambia tu premio. Si quieres, comparte tu experiencia en nuestro perfil de Google.</p>
-        <a class="btn btn-crema" href="https://g.page/r/Ccxz6wzxhzUCEBM/review" target="_blank" rel="noopener">Escribir en Google</a>
+    <section class="ticket-sombra oculto" id="vistaCodigo" aria-live="polite">
+      <div class="ticket">
+        <div class="cab">
+          <h1>¡Gracias!</h1>
+          <p class="cab-sub">La Hornilla de Zaid · Tu premio</p>
+        </div>
+        <p class="codigo-cab">Tu código</p>
+        <div class="codigo" id="codigo"></div>
+        <button type="button" class="btn btn-tinta" id="btnCopiar">Copiar código</button>
+        <p class="msg" id="msgCopiar" aria-live="polite" style="text-align:center;margin-top:8px;color:var(--tinta)"></p>
+        <ol class="pasos" id="pasos"></ol>
+        <p class="condiciones" id="condiciones"></p>
+        <div class="google">
+          <h2>¿Nos ayudas también en Google?</h2>
+          <p>Es opcional y no cambia tu premio. Si quieres, comparte tu experiencia en nuestro perfil de Google.</p>
+          <a class="btn btn-rojo" href="https://g.page/r/Ccxz6wzxhzUCEBM/review" target="_blank" rel="noopener">Escribir en Google</a>
+        </div>
       </div>
     </section>
 
