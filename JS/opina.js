@@ -6,13 +6,14 @@
       "codigosOpinion/<código>" (así el código es único) y
       "confirmaOpinion/<llave secreta del celular>". Las reglas solo lo
       aceptan si el ticket existe, tiene menos de 7 días y aún no tiene
-      opinión (1 por ticket).
+      opinión (1 por ticket). Si el cliente acepta publicarla, el mismo lote
+      crea una reseña PENDIENTE en "resenas" (sale en la web al aprobarla).
    4) Se muestra el código para la próxima compra. El admin lo canjea.
    El código se guarda también en este celular (localStorage) por si
    recargan la página. La invitación a Google es opcional y para todos.
    ===================================================================== */
-import { db } from './firebase-config.js';
-import { doc, writeBatch, getDocFromServer, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
+import { db, COLECCION_RESENAS } from './firebase-config.js';
+import { doc, collection, writeBatch, getDocFromServer, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 import { PREMIO, PATRON_TICKET, PATRON_CODIGO, PATRON_LLAVE, nuevoCodigo, nuevaLlave, palabrasDistintas } from './premio-opinion.js';
 
 const $ = id => document.getElementById(id);
@@ -62,9 +63,13 @@ function armarEstrellas() {
     }
 }
 
+/* Lo que se guarda: espacios normalizados y máximo 500 caracteres reales.
+   La ayuda y el envío revisan exactamente este mismo texto. */
+const limpiarOpinion = v => [...String(v || '').replace(/\s+/g, ' ').trim()].slice(0, 500).join('').trim();
+
 /* "rico rico rico…" no cuenta: se piden letras Y palabras distintas */
 function revisarTexto(t) {
-    const letras = t.replace(/\s+/g, ' ').trim().length;
+    const letras = [...t.replace(/\s+/g, ' ').trim()].length;   // un emoji = 1, igual que las reglas
     /* Se usa el menor de dos conteos: palabras reales (2+ letras) y el
        conteo por espacios que hacen las reglas de Firestore. */
     const reales = new Set((t.toLowerCase().match(/[a-záéíóúüñ0-9]{2,}/gi) || [])).size;
@@ -73,7 +78,7 @@ function revisarTexto(t) {
 }
 
 function ayudaTexto() {
-    const r = revisarTexto($('opinion').value);
+    const r = revisarTexto(limpiarOpinion($('opinion').value));
     const a = $('ayudaOpinion');
     if (r.ok) { a.textContent = '¡Perfecto! Ya puedes enviarla.'; a.classList.add('ok'); return r; }
     a.classList.remove('ok');
@@ -97,12 +102,19 @@ async function enviar(e) {
     e.preventDefault();
     if (enviando) return;
     const msg = $('msgForm');
-    const comentario = $('opinion').value.replace(/\s+/g, ' ').trim();
-    const nombre = $('nombre').value.trim().slice(0, 40);
+    const comentario = limpiarOpinion($('opinion').value);
+    /* Se cuenta por caracteres reales (un emoji = 1), igual que las reglas de Firestore */
+    const nombre = [...$('nombre').value.replace(/\s+/g, ' ').trim()].slice(0, 40).join('').trim();
+    const publicar = $('publicar').checked;
     const r = revisarTexto(comentario);
     $('opinion').setAttribute('aria-invalid', r.ok ? 'false' : 'true');
     if (!estrellas) { msg.textContent = 'Elige de 1 a 5 estrellas.'; return; }
     if (!r.ok) { msg.textContent = 'Tu opinión es muy corta. ' + $('ayudaOpinion').textContent; $('opinion').focus(); return; }
+    if (publicar && [...nombre].length < 2) {
+        msg.textContent = 'Para que tu opinión aparezca en la página, escribe tu nombre (o desmarca la casilla).';
+        $('nombre').focus();
+        return;
+    }
 
     /* El código se guarda en el celular ANTES de enviar: si se va el
        internet a medio camino, al volver a abrir se reintenta con el mismo. */
@@ -123,17 +135,26 @@ async function enviar(e) {
            opinión o el código ya existe. */
         const lote = writeBatch(db);
         lote.set(doc(db, 'opiniones', ticket), {
-            estrellas, comentario: comentario.slice(0, 800), nombre, codigo, llave,
+            estrellas, comentario, nombre, codigo, llave,
             estado: 'activo', creado: serverTimestamp(),
         });
         lote.set(doc(db, 'codigosOpinion', codigo), { pedido: ticket, creado: serverTimestamp() });
         lote.set(doc(db, 'confirmaOpinion', llave), { pedido: ticket, creado: serverTimestamp() });
+        /* Si acepta publicarla, va también a "resenas" como PENDIENTE (mismo lote):
+           aparece en Admin → Clientes → Reseñas y sale en la página al aprobarla. */
+        if (publicar) {
+            lote.set(doc(collection(db, COLECCION_RESENAS)), {
+                nombre, estrellas, comentario,
+                estado: 'pendiente', aceptoPublicar: true, creado: serverTimestamp(),
+            });
+        }
         await Promise.race([
             lote.commit(),
             new Promise((_, mal) => setTimeout(() => mal(Object.assign(new Error('tiempo'), { code: 'tiempo' })), 20000)),
         ]);
         guardar({ codigo, llave, creado, enviado: true });
         verCodigo({ codigo, creado });
+        if (publicar) $('notaPublicar').textContent = 'Tu opinión aparecerá en la página de La Hornilla cuando la revisemos.';
     } catch (err) {
         console.error('[opina]', err);
         /* Un intento anterior (o este mismo, si tardó más de 20 s) sí llegó:
@@ -143,6 +164,7 @@ async function enviar(e) {
         if (confirmar && await envioConfirmado(llave)) {
             guardar({ codigo, llave, creado, enviado: true });
             verCodigo({ codigo, creado });
+            if (publicar) $('notaPublicar').textContent = 'Tu opinión aparecerá en la página de La Hornilla cuando la revisemos.';
             return;
         }
         if (err?.code === 'permission-denied') {
