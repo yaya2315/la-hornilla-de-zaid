@@ -21,7 +21,7 @@ import {
     db, COLECCION_MENU, COLECCION_PUPUSAS, COLECCION_CATEGORIAS,
     COLECCION_BEBIDAS, COLECCION_EXTRAS, activarReconexionAutomatica
 } from './firebase-config.js';
-import { collection, onSnapshot, enableIndexedDbPersistence }
+import { collection, onSnapshot, enableIndexedDbPersistence, doc, setDoc, serverTimestamp }
     from 'https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js';
 import {
     moneyParse, money, crearPedido, actualizarItemsPedido, buscarPedidoActivoPorMesa
@@ -75,6 +75,7 @@ let mapaMarcador = null;
 let pedidoIdActual = null;  // null = pedido nuevo
 let estadoPedidoActual = null; // estado de cocina del pedido activo (pendiente/preparando/listo)
 let itemsCarrito = [];      // { platillo, cantidad, notas, precio }
+let ticketImpreso = null;   // { firma, id } del QR del premio (ver idTicketParaQR)
 
 /* ===== UTILIDADES ==================================================== */
 function esc(s = '') {
@@ -577,6 +578,7 @@ function renderCarrito() {
     const lista = document.getElementById('carritoLista');
     const totalEl = document.getElementById('carritoTotal');
     const btnEnviar = document.getElementById('btnEnviarPedido');
+    if (!itemsCarrito.length) ticketImpreso = null;   // orden vacía: el próximo ticket es otra compra
     if (!lista) return;
 
     if (!itemsCarrito.length) {
@@ -665,6 +667,52 @@ async function enviarPedido() {
    orden. Mientras la página siga abierta ya no vuelve a preguntar. */
 let imprimiendo = false;
 
+/* ===== QR DEL PREMIO POR OPINAR ======================================
+   No depende de enviar a cocina: al imprimir se crea "tickets/<id>" y ese
+   id va en el QR (las reglas solo aceptan opiniones de tickets reales y
+   de menos de 7 días). Si se reimprime la MISMA orden, se reusa el mismo
+   id para no regalar dos códigos por una compra. */
+/* Solo en memoria, a propósito: la orden (carrito) tampoco sobrevive a una
+   recarga, así que después de recargar cualquier orden es una compra nueva.
+   Si la orden se vacía, también se olvida (la siguiente es de otro cliente). */
+function recordarTicket(t) { ticketImpreso = t; }   // ticketImpreso se declara arriba, con el estado
+
+function firmaOrden() {
+    return JSON.stringify([pedidoIdActual, tipoActual, mesaActual, clienteActual.trim(),
+        itemsCarrito.map(it => [it.platillo, Number(it.cantidad) || 0, Number(it.precio) || 0])]);
+}
+
+/* Devuelve el id para el QR, o '' si no se pudo registrar el ticket. */
+async function idTicketParaQR() {
+    const firma = firmaOrden();
+    if (ticketImpreso?.firma === firma) return ticketImpreso.id;
+    const ref = doc(collection(db, 'tickets'));
+    const total = itemsCarrito.reduce((s, it) => s + (Number(it.precio) || 0) * (Number(it.cantidad) || 0), 0);
+    const escritura = setDoc(ref, {
+        creadoEn: serverTimestamp(),
+        total: Math.round(total * 100) / 100,
+        tipo: tipoParaTicket().slice(0, 60),
+        items: Math.max(0, Math.round(itemsCarrito.reduce((s, it) => s + (Number(it.cantidad) || 0), 0))),
+    });
+    /* Sin internet la escritura queda en cola y se sube sola al volver:
+       no se frena la impresión. Si las reglas la rechazan, sale sin QR. */
+    const r = await Promise.race([
+        escritura.then(() => 'ok', err => err),
+        new Promise(ok => setTimeout(() => ok('en-cola'), 5000)),
+    ]);
+    if (r !== 'ok' && r !== 'en-cola') {
+        console.error('[mesero] No se pudo registrar el ticket del QR:', r);
+        return '';
+    }
+    if (r === 'en-cola') escritura.catch(err => {
+        console.error('[mesero] Ticket del QR rechazado al sincronizar:', err);
+        /* Que una reimpresión cree un ticket nuevo en vez de reusar este id */
+        if (ticketImpreso?.id === ref.id) recordarTicket(null);
+    });
+    recordarTicket({ firma, id: ref.id });
+    return ref.id;
+}
+
 function estadoImpresora(texto, error = false) {
     const el = document.getElementById('estadoImpresora');
     if (!el) return;
@@ -695,12 +743,11 @@ async function imprimirTicket() {
         }
         btn.textContent = 'Imprimiendo…';
         estadoImpresora('Imprimiendo ticket…');
-        /* El QR del premio por opinar lleva el id del pedido: solo existe
-           cuando el pedido ya se envió a cocina. */
-        const idTicket = PATRON_TICKET.test(String(pedidoIdActual || '')) ? String(pedidoIdActual) : '';
+        const id = await idTicketParaQR();
+        const idTicket = PATRON_TICKET.test(id) ? id : '';
         const { canvas, zonasFoto } = await dibujarTicket({
             enlaceOpinion: idTicket ? `${URL_OPINAR}?t=${idTicket}` : '',
-            numero: pedidoIdActual ? String(pedidoIdActual).slice(-4).toUpperCase() : '',
+            numero: (pedidoIdActual || idTicket) ? String(pedidoIdActual || idTicket).slice(-4).toUpperCase() : '',
             tipo: tipoParaTicket(),
             fecha: new Date(),
             /* Las notas ("sin cebolla") van a cocina, no al ticket del cliente: así se ahorra papel. */
@@ -711,7 +758,7 @@ async function imprimirTicket() {
         });
         estadoImpresora(idTicket
             ? 'Ticket impreso.'
-            : 'Ticket impreso sin el QR del premio: para que salga, envía el pedido antes de imprimir.');
+            : 'Ticket impreso sin el QR del premio: no se pudo registrar el ticket. Revisa que hayas iniciado sesión y vuelve a imprimir.', !idTicket);
     } catch (err) {
         if (err?.name === 'NotFoundError') {
             estadoImpresora('No se eligió la impresora. Toca "Imprimir ticket" otra vez.', true);
@@ -892,6 +939,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnNuevaMesa')?.addEventListener('click', () => {
         if (itemsCarrito.length && !confirm('Se perderán los ítems no enviados. ¿Continuar?')) return;
         mesaActual = null; pedidoIdActual = null; estadoPedidoActual = null; itemsCarrito = [];
+        recordarTicket(null);
         clienteActual = ''; direccionActual = ''; telefonoActual = '';
         ubicacionLat = null; ubicacionLng = null; ubicacionLinkActual = '';
         renderOrigen(); renderCarrito();

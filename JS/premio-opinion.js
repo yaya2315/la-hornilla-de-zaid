@@ -11,7 +11,7 @@ export const PREMIO = {
     texto: '1 taco + 1 mini soda',  // lo que se regala
     minimo: 5,                      // compra mínima en dólares para canjearlo
     diasValidez: 30,                // días para canjear el código
-    diasParaOpinar: 7,              // días desde el pedido para opinar (igual que en las reglas)
+    diasParaOpinar: 7,              // días desde que se imprime el ticket para opinar (igual que en las reglas)
     minLetras: 60,                  // caracteres mínimos de la opinión (igual que en las reglas)
     minPalabras: 8,                 // palabras distintas mínimas (igual que en las reglas)
 };
@@ -56,5 +56,5 @@ export function nuevoCodigo() {
     return 'OP-' + codigo;
 }
 
-/* El id del pedido (20 letras/números de Firestore) es lo que va en el QR. */
+/* El id del ticket impreso (20 letras/números de Firestore, "tickets/<id>") es lo que va en el QR. */
 export const PATRON_TICKET = /^[A-Za-z0-9]{20}$/;

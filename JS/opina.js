@@ -1,12 +1,12 @@
 /* =====================================================================
    OPINA.JS — página del QR del ticket (../opina/index.html)
-   1) Lee ?t=<id del pedido> del QR.
-   2) El cliente califica y escribe su opinión (mínimo de letras y palabras).
-   3) Se guarda en Firestore "opiniones/<id del pedido>" y, en el mismo lote,
+   1) Lee ?t=<id del ticket impreso> del QR (lo crea mesero.js al imprimir).
+   2) El cliente califica y escribe su opinión (mínimo de caracteres y palabras).
+   3) Se guarda en Firestore "opiniones/<id del ticket>" y, en el mismo lote,
       "codigosOpinion/<código>" (así el código es único) y
       "confirmaOpinion/<llave secreta del celular>". Las reglas solo lo
-      aceptan si el pedido existe, no está cancelado, tiene menos de 7 días
-      y aún no tiene opinión (1 por ticket).
+      aceptan si el ticket existe, tiene menos de 7 días y aún no tiene
+      opinión (1 por ticket).
    4) Se muestra el código para la próxima compra. El admin lo canjea.
    El código se guarda también en este celular (localStorage) por si
    recargan la página. La invitación a Google es opcional y para todos.
@@ -148,7 +148,7 @@ async function enviar(e) {
         if (err?.code === 'permission-denied') {
             /* No se borra el código guardado: si la confirmación falló por la
                red, al reintentar se vuelve a comprobar con la misma llave. */
-            msg.textContent = `No pudimos registrar tu opinión: este ticket ya se usó para opinar, tiene más de ${PREMIO.diasParaOpinar} días o el pedido no es válido. Si crees que es un error, pregunta al personal.`;
+            msg.textContent = `No pudimos registrar tu opinión: este ticket ya se usó para opinar, tiene más de ${PREMIO.diasParaOpinar} días o no es válido. Si crees que es un error, pregunta al personal.`;
         } else {
             msg.textContent = 'No se pudo enviar. Revisa tu internet y vuelve a tocar el botón (tu código se guardará igual).';
         }

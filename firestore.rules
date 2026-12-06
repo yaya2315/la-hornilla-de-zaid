@@ -55,10 +55,26 @@ service cloud.firestore {
       allow update, delete: if esAdmin();
     }
 
-    /* Opiniones por ticket (premio por opinar). El id es el id del PEDIDO, que solo
-       viene en el QR del ticket impreso: sin ticket real no se puede crear, y cada
-       pedido da UNA sola opinión (si ya existe, crearla de nuevo se rechaza).
-       Debe ser de un pedido no cancelado y de hace menos de 7 días.
+    /* Tickets impresos (para el QR del premio). Los crea el personal al imprimir,
+       aunque el pedido no se envíe a cocina. Solo hora, total y tipo. */
+    match /tickets/{id} {
+      allow read, delete: if esAdmin();
+      allow create: if esAdmin()
+        && request.resource.data.keys().hasOnly(['creadoEn', 'total', 'tipo', 'items'])
+        && request.resource.data.keys().hasAll(['creadoEn', 'total', 'tipo', 'items'])
+        && request.resource.data.creadoEn == request.time
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0 && request.resource.data.total <= 2000
+        && request.resource.data.tipo is string && request.resource.data.tipo.size() <= 60
+        && request.resource.data.items is int
+        && request.resource.data.items >= 1 && request.resource.data.items <= 500;
+      allow update: if false;
+    }
+
+    /* Opiniones por ticket (premio por opinar). El id es el id del TICKET impreso,
+       que solo viene en su QR: sin ticket real no se puede crear, y cada ticket da
+       UNA sola opinión (si ya existe, crearla de nuevo se rechaza).
+       Debe ser de un ticket de hace menos de 7 días.
        Son privadas: solo el admin las lee y las marca como canjeadas.
        Se crean JUNTO con codigosOpinion/<código> (mismo lote): así cada código
        es único (si ya existe, el lote completo se rechaza).
@@ -71,9 +87,8 @@ service cloud.firestore {
         && request.resource.data.llave.matches('^[A-Za-z0-9]{24}$')
         && !exists(/databases/$(database)/documents/confirmaOpinion/$(request.resource.data.llave))
         && getAfter(/databases/$(database)/documents/confirmaOpinion/$(request.resource.data.llave)).data.pedido == pedidoId
-        && exists(/databases/$(database)/documents/pedidos/$(pedidoId))
-        && get(/databases/$(database)/documents/pedidos/$(pedidoId)).data.estado != 'cancelado'
-        && request.time < get(/databases/$(database)/documents/pedidos/$(pedidoId)).data.creadoEn + duration.value(7, 'd')
+        && exists(/databases/$(database)/documents/tickets/$(pedidoId))
+        && request.time < get(/databases/$(database)/documents/tickets/$(pedidoId)).data.creadoEn + duration.value(7, 'd')
         && request.resource.data.keys().hasOnly(['estrellas', 'comentario', 'nombre', 'codigo', 'llave', 'estado', 'creado'])
         && request.resource.data.keys().hasAll(['estrellas', 'comentario', 'nombre', 'codigo', 'llave', 'estado', 'creado'])
         && request.resource.data.estrellas is int
