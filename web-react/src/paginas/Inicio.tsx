@@ -11,7 +11,6 @@ import { RollingNumber } from '@/components/ui/rolling-number'
 import { NeumorphEyebrow } from '@/components/ui/neumorph-eyebrow'
 import { Portada } from './inicio/Portada'
 import { cargarResenas, enviarResena, type Resena } from '@/lib/datos'
-import { leerOpinionesGoogle, opinionesGoogleActivas, type OpinionesGoogle as DatosGoogle } from '@/lib/opiniones-google'
 import { medir, NEGOCIO, PAGINAS } from '@/lib/sitio'
 import { cn } from '@/lib/utils'
 
@@ -150,78 +149,6 @@ function FormResena() {
   )
 }
 
-/* Opiniones del perfil de Google, en vivo. Solo se piden cuando la sección
-   está por verse (ahorra consultas). Si algo falla, no se muestra nada. */
-function OpinionesGoogle() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [datos, setDatos] = useState<DatosGoogle | null>(null)
-  const activo = opinionesGoogleActivas()
-
-  useEffect(() => {
-    const nodo = ref.current
-    if (!activo || !nodo) return
-    let vivo = true
-    const obs = new IntersectionObserver((entradas) => {
-      if (!entradas.some((e) => e.isIntersecting)) return
-      obs.disconnect()
-      leerOpinionesGoogle()
-        .then((d) => { if (vivo) setDatos(d) })
-        .catch((err) => { if (vivo) console.warn('[google] No se pudieron leer las opiniones:', err) })
-    }, { rootMargin: '400px 0px' })
-    obs.observe(nodo)
-    return () => { vivo = false; obs.disconnect() }
-  }, [activo])
-
-  if (!activo) return null
-  return (
-    <div ref={ref} aria-live="polite" className="mt-14">
-      {datos && (
-        <>
-          <h3 className="text-center font-titulo text-[clamp(1.7rem,5vw,2.2rem)] leading-none text-crema [text-shadow:2px_2px_0_var(--color-rojo)]">Opiniones en Google</h3>
-          {datos.total > 0 ? (
-            <div className="mt-4 mb-7 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-texto-suave">
-              <strong className="font-precio text-[2.4rem] leading-none font-normal text-amarillo [text-shadow:2px_2px_0_var(--color-rojo-sombra)]">{datos.calificacion.toFixed(1)}</strong>
-              <Estrellas n={datos.calificacion} />
-              <span className="text-sm">{datos.total} {datos.total === 1 ? 'opinión' : 'opiniones'} en Google</span>
-            </div>
-          ) : (
-            <p className="mt-3 mb-2 text-center text-texto-suave">Todavía no hay opiniones en Google. ¡Sé de los primeros!</p>
-          )}
-          {datos.resenas.length > 0 && (
-            <div className="grid justify-center gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),360px))]">
-              {datos.resenas.map((r, i) => (
-                <TextureCard as="article" key={`${r.autor}-${i}`}>
-                  <div className="flex flex-col gap-3 p-6">
-                    <div className="flex items-center gap-3">
-                      {r.foto
-                        ? <img src={r.foto} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer" className="size-9 shrink-0 rounded-full bg-crema/10" />
-                        : <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-crema/10 font-ui font-semibold text-crema">{r.autor.charAt(0).toUpperCase()}</span>}
-                      <div className="min-w-0">
-                        {r.perfil
-                          ? <a href={r.perfil} target="_blank" rel="noopener noreferrer" className="block truncate font-ui font-semibold text-crema underline-offset-2 hover:underline">{r.autor}</a>
-                          : <span className="block truncate font-ui font-semibold text-crema">{r.autor}</span>}
-                        <span className="text-xs text-texto-suave">{r.hace}</span>
-                      </div>
-                    </div>
-                    <Estrellas n={r.estrellas} />
-                    {r.texto && <p className="line-clamp-6 text-[0.95rem] leading-relaxed [overflow-wrap:anywhere]">{r.texto}</p>}
-                    <span className="text-xs text-texto-suave">Reseña publicada en Google</span>
-                  </div>
-                </TextureCard>
-              ))}
-            </div>
-          )}
-          <div className="mt-5 flex justify-center">
-            <a href={datos.enlace} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 px-3 font-ui text-sm font-semibold tracking-wider text-amarillo uppercase underline-offset-4 hover:underline">
-              Ver todas en Google <ExternalLink aria-hidden="true" className="size-4" />
-            </a>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
 function Opiniones() {
   const [resenas, setResenas] = useState<Resena[] | null>(null)
   const [mostradas, setMostradas] = useState(6)
@@ -277,8 +204,6 @@ function Opiniones() {
           <TextureButton variant="crema" onClick={() => setMostradas((m) => m + 6)}>Ver más opiniones</TextureButton>
         </div>
       )}
-
-      <OpinionesGoogle />
 
       <div className="mt-10 flex flex-wrap justify-center gap-3">
         <TextureButton variant="rojo" aria-expanded={formAbierto} aria-controls="formResena" onClick={() => setFormAbierto((v) => !v)}>

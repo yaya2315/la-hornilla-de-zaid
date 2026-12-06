@@ -34,18 +34,6 @@ export const NEGOCIO = {
   zona: 'Sonsonate',
 }
 
-/** Opiniones de Google en la portada (se leen en vivo desde Google).
-    - clave: API key de Google Maps, RESTRINGIDA al sitio (yaya2315.github.io/*)
-      y solo a "Maps JavaScript API" y "Places API (New)". Vacía = la parte de
-      Google no se muestra y queda solo el botón "Reseñar en Google".
-    - lugarId: ID del lugar (empieza con ChIJ). Si está vacío se busca por nombre. */
-export const GOOGLE_OPINIONES = {
-  clave: '',
-  lugarId: '',
-  busqueda: 'La hornilla de Zaid, Sonzacate, Sonsonate',
-  ficha: 'https://maps.google.com/?cid=159182831215145932',
-}
-
 export const REDES = [
   { nombre: 'WhatsApp', href: `https://wa.me/${NEGOCIO.whatsapp}` },
   { nombre: 'Instagram', href: 'https://www.instagram.com/la_hornilla_de_zaid' },
